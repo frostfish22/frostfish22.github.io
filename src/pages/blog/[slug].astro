@@ -1,0 +1,99 @@
+---
+import { render } from 'astro:content';
+import PostBody from '../../components/PostBody.astro';
+import {
+  formatDate,
+  getEntrySlug,
+  getPostEntries,
+  toPost,
+  type BlogEntry,
+  type Post,
+} from '../../data/posts';
+import Layout from '../../layouts/Layout.astro';
+
+interface Props {
+  entry: BlogEntry;
+  previous?: Post;
+  next?: Post;
+}
+
+export async function getStaticPaths() {
+  const entries = await getPostEntries();
+
+  return entries.map((entry, index) => {
+    const previousEntry = entries[index - 1];
+    const nextEntry = entries[index + 1];
+
+    return {
+      params: { slug: getEntrySlug(entry) },
+      props: {
+        entry,
+        previous: previousEntry ? toPost(previousEntry) : undefined,
+        next: nextEntry ? toPost(nextEntry) : undefined,
+      },
+    };
+  });
+}
+
+const { entry, previous, next } = Astro.props;
+const post = toPost(entry);
+const { Content, headings } = await render(entry);
+const toc = headings.filter((heading) => heading.depth === 2);
+---
+
+<Layout title={post.title} description={post.excerpt}>
+  <div class="container">
+    <header class="article-header">
+      <div class="article-header-top">
+        <a class="back-link" href="/blog/">← 返回文章</a>
+        <span class="article-category">{post.category}</span>
+      </div>
+      <h1>{post.title}</h1>
+      <div class="article-meta">
+        <time datetime={post.date}>{formatDate(post.date)}</time>
+        <span aria-hidden="true">·</span>
+        <span>{post.readMinutes} 分钟阅读</span>
+        {post.tags.map((tag) => <span class="tag">#{tag}</span>)}
+      </div>
+    </header>
+
+    <div
+      class="article-cover cover-surface"
+      style={`--cover-from: ${post.cover.from}; --cover-to: ${post.cover.to};`}
+    >
+      {post.cover.image && <img class="cover-image" src={post.cover.image} alt="" />}
+      <span class="cover-mark" aria-hidden="true">{post.cover.glyph}</span>
+    </div>
+
+    <div class="article-layout">
+      <aside class="toc" aria-label="文章目录">
+        <strong>目录</strong>
+        {toc.map((heading) => <a href={`#${heading.slug}`}>{heading.text}</a>)}
+      </aside>
+      <PostBody Content={Content} />
+    </div>
+
+    <nav class="post-nav" aria-label="文章导航">
+      {
+        previous ? (
+          <a href={`/blog/${previous.slug}/`}>
+            <small>← 上一篇</small>
+            <strong>{previous.title}</strong>
+          </a>
+        ) : (
+          <span />
+        )
+      }
+      {
+        next ? (
+          <a href={`/blog/${next.slug}/`}>
+            <small>下一篇 →</small>
+            <strong>{next.title}</strong>
+          </a>
+        ) : (
+          <span />
+        )
+      }
+    </nav>
+  </div>
+</Layout>

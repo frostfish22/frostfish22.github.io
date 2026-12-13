@@ -1,0 +1,227 @@
+---
+import PostCard from '../../components/PostCard.astro';
+import { getAllPosts } from '../../data/posts';
+import Layout from '../../layouts/Layout.astro';
+
+const posts = await getAllPosts();
+
+const tagCounts = new Map<string, number>();
+const tagCategoryCounts = new Map<string, Map<string, number>>();
+
+for (const post of posts) {
+  for (const tag of post.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+
+    const categories = tagCategoryCounts.get(tag) ?? new Map<string, number>();
+    categories.set(post.category, (categories.get(post.category) ?? 0) + 1);
+    tagCategoryCounts.set(tag, categories);
+  }
+}
+
+const sortedTags = [...tagCounts.entries()]
+  .sort(([aName, aCount], [bName, bCount]) => bCount - aCount || aName.localeCompare(bName, 'zh-CN'))
+  .map(([name, count]) => ({ name, count }));
+
+const groupMap = new Map<string, { name: string; count: number }[]>();
+
+for (const tag of sortedTags) {
+  const categories = tagCategoryCounts.get(tag.name);
+  const primaryCategory = categories
+    ? [...categories.entries()].sort(
+        ([aName, aCount], [bName, bCount]) => bCount - aCount || aName.localeCompare(bName, 'zh-CN'),
+      )[0][0]
+    : '其他';
+
+  const group = groupMap.get(primaryCategory) ?? [];
+  group.push(tag);
+  groupMap.set(primaryCategory, group);
+}
+
+const quickTags = sortedTags.slice(0, 12);
+const tagGroups = [...groupMap.entries()]
+  .map(([name, tags]) => ({ name, tags }))
+  .sort(
+    (a, b) =>
+      b.tags.reduce((sum, tag) => sum + tag.count, 0) -
+        a.tags.reduce((sum, tag) => sum + tag.count, 0) ||
+      a.name.localeCompare(b.name, 'zh-CN'),
+  );
+---
+
+<Layout title="文章归档">
+  <div class="container">
+    <section class="page-hero">
+      <span class="eyebrow">Archive</span>
+      <h1>文章归档</h1>
+      <p>代码、书、散步和偶尔冒出来的念头。按标签筛选，或者随便挑一篇开始。</p>
+    </section>
+
+    <div class="filter-row" role="group" aria-label="常用标签筛选" data-total={posts.length}>
+        <button class="filter-chip filter-chip--all" type="button" data-filter="all" aria-pressed="true">
+          全部 <span class="chip-count">{posts.length}</span>
+        </button>
+        {
+          quickTags.map((tag) => (
+            <button class="filter-chip" type="button" data-filter={tag.name} aria-pressed="false">
+              {tag.name} <span class="chip-count">{tag.count}</span>
+            </button>
+          ))
+        }
+        <button
+          class="filter-more"
+          type="button"
+          data-tag-panel-toggle
+          aria-expanded="false"
+          aria-controls="tag-panel"
+        >
+          <span>全部标签</span>
+          <span class="filter-more-count">{sortedTags.length}</span>
+          <span class="filter-more-icon" aria-hidden="true">⌄</span>
+        </button>
+      </div>
+
+      <div class="filter-summary" aria-live="polite">
+        <span id="filter-status">显示全部 {posts.length} 篇文章</span>
+        <button class="filter-clear" type="button" data-filter-clear hidden>清除筛选</button>
+      </div>
+
+      <div class="tag-panel" id="tag-panel" hidden>
+        <div class="tag-panel-head">
+          <label class="tag-search">
+            <span aria-hidden="true">⌕</span>
+            <input
+              id="tag-search"
+              type="search"
+              placeholder="搜索标签，例如 C++、Redis、设计模式"
+              autocomplete="off"
+            />
+          </label>
+          <p>按使用次数排序；点击标签即可筛选文章。</p>
+        </div>
+
+        <div class="tag-groups">
+          {
+            tagGroups.map((group) => (
+              <section class="tag-group" data-tag-group>
+                <h2>
+                  {group.name}
+                  <span>{group.tags.length}</span>
+                </h2>
+                <div class="tag-group-chips">
+                  {
+                    group.tags.map((tag) => (
+                      <button
+                        class="filter-chip filter-chip--small"
+                        type="button"
+                        data-filter={tag.name}
+                        data-tag={tag.name}
+                        aria-pressed="false"
+                      >
+                        {tag.name}
+                        <span class="chip-count">{tag.count}</span>
+                      </button>
+                    ))
+                  }
+                </div>
+              </section>
+            ))
+          }
+        </div>
+
+        <p class="tag-empty" data-tag-empty hidden>没有匹配的标签</p>
+      </div>
+
+    <div class="post-grid" id="post-list">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  </div>
+</Layout>
+
+<script>
+  const filterRow = document.querySelector<HTMLElement>('.filter-row');
+  const chips = document.querySelectorAll<HTMLButtonElement>('.filter-chip[data-filter]');
+  const cards = document.querySelectorAll<HTMLElement>('#post-list .post-card');
+  const status = document.querySelector<HTMLElement>('#filter-status');
+  const summary = document.querySelector<HTMLElement>('.filter-summary');
+  const clearButton = document.querySelector<HTMLButtonElement>('[data-filter-clear]');
+  const panelToggle = document.querySelector<HTMLButtonElement>('[data-tag-panel-toggle]');
+  const panel = document.querySelector<HTMLElement>('#tag-panel');
+  const search = document.querySelector<HTMLInputElement>('#tag-search');
+  const groups = document.querySelectorAll<HTMLElement>('[data-tag-group]');
+  const empty = document.querySelector<HTMLElement>('[data-tag-empty]');
+  const total = Number(filterRow?.dataset.total ?? cards.length);
+
+  function setPanel(open: boolean) {
+    if (!panel || !panelToggle) return;
+    panel.hidden = !open;
+    panelToggle.setAttribute('aria-expanded', String(open));
+    if (open) search?.focus();
+  }
+
+  function applyFilter(filter: string) {
+    chips.forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));
+    });
+
+    let visible = 0;
+    cards.forEach((card) => {
+      const cardTags = (card.dataset.tags ?? '').split('|').filter(Boolean);
+      const matched = filter === 'all' || cardTags.includes(filter);
+      card.hidden = !matched;
+      if (matched) visible += 1;
+    });
+
+    if (status) {
+      status.textContent = filter === 'all'
+        ? `显示全部 ${total} 篇文章`
+        : `“${filter}”：${visible} 篇文章`;
+    }
+    if (clearButton) clearButton.hidden = filter === 'all';
+  }
+
+  function handleSearch() {
+    const query = (search?.value ?? '').trim().toLocaleLowerCase('zh-CN');
+    let visibleTags = 0;
+
+    groups.forEach((group) => {
+      let groupTags = 0;
+      group.querySelectorAll<HTMLButtonElement>('.filter-chip').forEach((chip) => {
+        const name = (chip.dataset.tag ?? '').toLocaleLowerCase('zh-CN');
+        const matched = !query || name.includes(query);
+        chip.hidden = !matched;
+        if (matched) groupTags += 1;
+      });
+      group.hidden = groupTags === 0;
+      visibleTags += groupTags;
+    });
+
+    if (empty) empty.hidden = visibleTags !== 0;
+  }
+
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      applyFilter(chip.dataset.filter ?? 'all');
+      setPanel(false);
+    });
+  });
+
+  clearButton?.addEventListener('click', () => applyFilter('all'));
+  panelToggle?.addEventListener('click', () => setPanel(panel?.hidden ?? true));
+  search?.addEventListener('input', handleSearch);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && panel && !panel.hidden) {
+      setPanel(false);
+      panelToggle?.focus();
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!panel || panel.hidden || !(event.target instanceof Node)) return;
+    const target = event.target;
+    const inside = [filterRow, summary, panel].some((node) => node?.contains(target));
+    if (!inside) setPanel(false);
+  });
+
+  applyFilter('all');
+</script>

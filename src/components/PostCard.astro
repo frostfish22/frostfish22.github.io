@@ -1,0 +1,35 @@
+---
+import { formatDate, type Post } from '../data/posts';
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+---
+
+<a
+  class="post-card"
+  href={`/blog/${post.slug}/`}
+  data-tags={post.tags.join('|')}
+  style={`--cover-from: ${post.cover.from}; --cover-to: ${post.cover.to};`}
+>
+  <div class="card-cover cover-surface">
+    {post.cover.image && <img class="cover-image" src={post.cover.image} alt="" loading="lazy" />}
+    <span class="cover-mark" aria-hidden="true">{post.cover.glyph}</span>
+  </div>
+  <div class="card-body">
+    <div class="card-meta">
+      <span>{post.category}</span>
+      <span class="dot" aria-hidden="true"></span>
+      <time datetime={post.date}>{formatDate(post.date)}</time>
+      <span class="dot" aria-hidden="true"></span>
+      <span>{post.readMinutes} 分钟</span>
+    </div>
+    <h3 class="card-title">{post.title}</h3>
+    <p class="card-excerpt">{post.excerpt}</p>
+    <div class="card-footer">
+      {post.tags.map((tag) => <span class="tag">#{tag}</span>)}
+    </div>
+  </div>
+</a>

@@ -1,0 +1,157 @@
+---
+import {
+  LAYOUT_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  layouts,
+  themes,
+} from '../themes/registry';
+---
+
+<div class="theme-switcher" id="theme-switcher">
+  <button
+    class="theme-trigger"
+    type="button"
+    aria-expanded="false"
+    aria-controls="theme-panel"
+    aria-label="切换主题与布局"
+  >
+    <span class="live-dot" aria-hidden="true"></span>
+    <span class="theme-name" id="theme-current-label">{themes[0].name}</span>
+    <span class="chevron" aria-hidden="true">⌄</span>
+  </button>
+
+  <div class="theme-panel" id="theme-panel" hidden>
+    <h3>换一套心情</h3>
+    <p>文章内容保持不变，只切换配色与排版。</p>
+
+    <div class="theme-options" role="group" aria-label="配色主题">
+      {
+        themes.map((theme) => (
+          <button
+            type="button"
+            class="theme-option"
+            data-theme-choice={theme.id}
+            aria-pressed="false"
+            style={`--swatch: ${theme.swatch}`}
+            title={theme.description}
+          >
+            <span class="swatch" aria-hidden="true"></span>
+            <span>{theme.name}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="theme-divider"></div>
+
+    <h3>布局变体</h3>
+    <div class="layout-options" role="group" aria-label="布局变体">
+      {
+        layouts.map((layout) => (
+          <button
+            type="button"
+            class="layout-option"
+            data-layout-choice={layout.id}
+            aria-pressed="false"
+            title={layout.description}
+          >
+            <span aria-hidden="true">{layout.icon}</span>
+            <strong>{layout.name}</strong>
+          </button>
+        ))
+      }
+    </div>
+
+    <p class="theme-hint">选择会保存在本地，下次打开仍然是你的版本。</p>
+  </div>
+</div>
+
+<script>
+  import {
+    LAYOUT_STORAGE_KEY,
+    THEME_STORAGE_KEY,
+    layouts,
+    themes,
+  } from '../themes/registry';
+
+  type ThemeId = (typeof themes)[number]['id'];
+  type LayoutId = (typeof layouts)[number]['id'];
+
+  const root = document.documentElement;
+  const switcher = document.getElementById('theme-switcher');
+  const trigger = switcher?.querySelector<HTMLButtonElement>('.theme-trigger');
+  const panel = document.getElementById('theme-panel');
+  const currentLabel = document.getElementById('theme-current-label');
+
+  function syncSelection() {
+    const activeTheme = root.dataset.theme;
+    const activeLayout = root.dataset.layout;
+
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === activeTheme));
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-layout-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.layoutChoice === activeLayout));
+    });
+
+    if (currentLabel) {
+      const match = themes.find((theme) => theme.id === activeTheme);
+      currentLabel.textContent = match ? `${match.icon} ${match.name}` : '主题';
+    }
+  }
+
+  function persist(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (_) {
+      // 隐私模式下无法写入，忽略即可，当前页面仍然生效。
+    }
+  }
+
+  function applyTheme(id: ThemeId) {
+    root.dataset.theme = id;
+    persist(THEME_STORAGE_KEY, id);
+    syncSelection();
+  }
+
+  function applyLayout(id: LayoutId) {
+    root.dataset.layout = id;
+    persist(LAYOUT_STORAGE_KEY, id);
+    syncSelection();
+  }
+
+  function setPanel(open: boolean) {
+    if (!panel || !trigger) return;
+    panel.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+  }
+
+  trigger?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (panel) setPanel(panel.hidden);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.themeChoice as ThemeId | undefined;
+      if (id) applyTheme(id);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-layout-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.layoutChoice as LayoutId | undefined;
+      if (id) applyLayout(id);
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    if (switcher && !switcher.contains(event.target as Node)) setPanel(false);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setPanel(false);
+  });
+
+  syncSelection();
+</script>

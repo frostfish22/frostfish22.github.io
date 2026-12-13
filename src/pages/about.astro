@@ -1,0 +1,195 @@
+---
+import { resume } from '../data/resume';
+import Layout from '../layouts/Layout.astro';
+import { siteConfig } from '../site.config';
+---
+
+<Layout title="关于我 · 个人简历">
+  <div class="container resume-page">
+    <header class="resume-header">
+      <div class="resume-avatar" aria-hidden="true">{resume.basics.avatar}</div>
+
+      <div class="resume-intro">
+        <div class="resume-topline">
+          <span class="eyebrow">Resume / 个人简历</span>
+          <span class="resume-updated">更新于 {resume.basics.updated}</span>
+        </div>
+        <h1>{resume.basics.name}</h1>
+        <p class="resume-title">{resume.basics.title}</p>
+        <p class="resume-summary">{resume.basics.summary}</p>
+        <div class="resume-actions">
+          <a class="btn btn-primary" href={`mailto:${resume.basics.email}`}>联系我 →</a>
+          <a class="btn btn-ghost" href="/blog/">看看文章</a>
+        </div>
+      </div>
+
+      <div class="resume-highlights" aria-label="个人概览">
+        {
+          resume.highlights.map((item) => (
+            <div class="resume-highlight">
+              <strong>{item.value}</strong>
+              <small>{item.label}</small>
+            </div>
+          ))
+        }
+      </div>
+    </header>
+
+    <div class="resume-grid">
+      <aside class="resume-side">
+        <section class="resume-card">
+          <h2>基本信息</h2>
+          <dl class="resume-facts">
+            {
+              resume.contacts.map((contact) => (
+                <div class="resume-fact">
+                  <span class="fact-icon" aria-hidden="true">{contact.icon}</span>
+                  <div>
+                    <dt>{contact.label}</dt>
+                    <dd>
+                      {contact.href ? (
+                        <a href={contact.href} rel="noreferrer">{contact.value}</a>
+                      ) : (
+                        contact.value
+                      )}
+                    </dd>
+                  </div>
+                </div>
+              ))
+            }
+          </dl>
+        </section>
+
+        <section class="resume-card">
+          <h2>技能栈</h2>
+          {
+            resume.skills.map((group) => (
+              <div class="skill-group">
+                <h3>{group.group}</h3>
+                <div class="skill-list">
+                  {group.items.map((skill) => <span class="tag">{skill}</span>)}
+                </div>
+              </div>
+            ))
+          }
+        </section>
+
+        <section class="resume-card">
+          <h2>教育背景</h2>
+          {
+            resume.education.map((item) => (
+              <div class="resume-edu">
+                <span class="resume-period">{item.period}</span>
+                <strong>{item.school}</strong>
+                <p>{item.major}</p>
+                <small>{item.note}</small>
+              </div>
+            ))
+          }
+        </section>
+
+        <section class="resume-card">
+          <h2>生活碎片</h2>
+          <div class="skill-list">
+            {resume.extras.map((item) => <span class="tag">{item}</span>)}
+          </div>
+        </section>
+      </aside>
+
+      <div class="resume-main">
+        <section class="resume-card">
+          <div class="resume-section-head">
+            <span class="eyebrow">Project experience</span>
+            <h2>项目经历</h2>
+          </div>
+          <ol class="resume-timeline">
+            {
+              resume.experience.map((item) => (
+                <li>
+                  <div class="resume-item-head">
+                    <span class="resume-period">{item.period}</span>
+                    <h3 class="resume-role">{item.role}</h3>
+                    <span class="resume-org">{item.org}</span>
+                  </div>
+                  <p class="resume-desc">{item.desc}</p>
+                  <ul class="resume-points">
+                    {item.points.map((point) => <li>{point}</li>)}
+                  </ul>
+                </li>
+              ))
+            }
+          </ol>
+        </section>
+
+        <section class="resume-card">
+          <div class="resume-section-head">
+            <span class="eyebrow">Key outcomes</span>
+            <h2>关键成果</h2>
+          </div>
+          <div class="project-list">
+            {
+              resume.projects.map((project) => (
+                <article class="project-item">
+                  <div class="project-head">
+                    <h3>{project.name}</h3>
+                    <span>{project.period} · {project.role}</span>
+                  </div>
+                  <p>{project.desc}</p>
+                  <div class="card-footer">
+                    {project.tags.map((tag) => <span class="tag">#{tag}</span>)}
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <section class="resume-card">
+          <div class="resume-section-head">
+            <span class="eyebrow">A little more</span>
+            <h2>关于我</h2>
+          </div>
+          <p class="resume-longtext">{siteConfig.author.bio}</p>
+          <blockquote class="resume-quote">{resume.basics.quote}</blockquote>
+        </section>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style is:global>
+  @media print {
+    .site-header,
+    .site-footer,
+    .reading-progress,
+    .resume-actions,
+    .theme-switcher {
+      display: none !important;
+    }
+
+    html,
+    body {
+      background: #fff !important;
+      color: #111 !important;
+    }
+
+    body::before {
+      display: none !important;
+    }
+
+    .resume-page {
+      width: 100%;
+      padding: 0;
+    }
+
+    .resume-header,
+    .resume-grid {
+      display: block;
+    }
+
+    .resume-card {
+      box-shadow: none;
+      break-inside: avoid;
+    }
+  }
+</style>
