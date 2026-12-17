@@ -48,7 +48,12 @@ const bootScript = `
 <html lang={siteConfig.lang} data-theme={siteConfig.theme.defaultTheme} data-layout={siteConfig.theme.defaultLayout}>
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
+		<!-- initial-scale=1 避免移动端浏览器沿用上次的缩放比例，把页面渲染成“窄窄一条 + 右侧大片空白”；
+		     viewport-fit=cover 让内容延伸到刘海/圆角区域，配合 env(safe-area-inset-*) 使用。 -->
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover"
+		/>
 		<meta name="description" content={description} />
 		<meta name="theme-color" content="#ffb454" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />

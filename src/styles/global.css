@@ -112,11 +112,20 @@ html[data-theme='sakura'] {
 html {
   scroll-behavior: smooth;
   background: var(--bg);
+  /* 阻止 iOS 横屏时自动放大字号，避免正文被撑破容器 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+  /* 兜底裁剪：任何长英文/长代码串都不再把整页撑出横向滚动条。
+     clip 不会创建滚动容器，因此不会破坏 position: sticky。 */
+  overflow-x: clip;
+  /* 长单词、长 URL 没有断行点时允许换行，避免溢出容器 */
+  overflow-wrap: break-word;
   font-family: var(--font-sans);
   font-size: 16px;
   color: var(--text);
@@ -152,6 +161,18 @@ button {
 img,
 svg {
   display: block;
+  max-width: 100%;
+}
+
+/* Markdown 图片常常自带宽高属性，auto 才能保持原始比例、不被压变形 */
+img {
+  height: auto;
+}
+
+video,
+iframe,
+embed,
+object {
   max-width: 100%;
 }
 
@@ -1942,6 +1963,7 @@ html[data-layout='focus'] .spotlight-grid {
   font-size: clamp(2.2rem, 5vw, 3.6rem);
   line-height: 1.18;
   letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
 }
 
 .article-meta {
@@ -1974,10 +1996,16 @@ html[data-layout='focus'] .spotlight-grid {
   padding: 42px 0 60px;
 }
 
+/* 栅格/弹性子项默认 min-width:auto，长内容会顶开轨道 */
+.article-layout > * {
+  min-width: 0;
+}
+
 .toc {
   position: sticky;
   top: 108px;
   align-self: start;
+  min-width: 0;
   padding: 4px 0 4px 16px;
   border-left: 2px solid var(--border);
 }
@@ -1997,6 +2025,7 @@ html[data-layout='focus'] .spotlight-grid {
   font-size: 0.87rem;
   text-decoration: none;
   line-height: 1.45;
+  overflow-wrap: break-word;
 }
 
 .toc a:hover {
@@ -2007,18 +2036,49 @@ html[data-layout='focus'] .spotlight-grid {
   min-width: 0;
   font-size: 1.02rem;
   line-height: 1.95;
+  /* anywhere 会同时影响最小内容宽度，网格轨道才不会被一个长单词顶开 */
+  overflow-wrap: anywhere;
 }
 
-.article-body h2 {
-  margin: 42px 0 14px;
+/* 正文首个标题不再额外留白 */
+.article-body > h2:first-child,
+.article-body > h3:first-child,
+.article-body > h4:first-child {
+  margin-top: 0;
+}
+
+.article-body h2 {  margin: 42px 0 14px;
   font-family: var(--font-display);
   font-size: 1.75rem;
   letter-spacing: -0.02em;
   scroll-margin-top: 100px;
 }
 
+.article-body h3 {
+  margin: 32px 0 10px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 100px;
+}
+
+.article-body h4 {
+  margin: 26px 0 8px;
+  font-size: 1.08rem;
+  font-weight: 900;
+  line-height: 1.5;
+  scroll-margin-top: 100px;
+}
+
 .article-body p {
   margin: 0 0 18px;
+}
+
+.article-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
 }
 
 .article-body blockquote {
@@ -2102,11 +2162,25 @@ html[data-layout='focus'] .spotlight-grid {
 }
 
 @media (max-width: 720px) {
+  /* 表格自身变成横向滚动容器。
+     旧写法 min-width: 560px 会让表格盒子本身比容器宽，整页被撑出横向滚动条，
+     这里改成“宽度跟随容器 + 内容超出时表格内部滚动”。 */
   .article-body table {
     display: block;
-    min-width: 560px;
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
-    white-space: nowrap;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    white-space: normal;
+  }
+
+  /* 手机上允许单元格换行，避免整表横向滚动 */
+  .article-body thead th,
+  .article-body th:first-child,
+  .article-body td:first-child {
+    white-space: normal;
   }
 
   .article-body th,
@@ -2116,7 +2190,10 @@ html[data-layout='focus'] .spotlight-grid {
 }
 
 .article-body pre {
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   margin: 24px 0;
   padding: 18px 20px;
   border: 1px solid var(--border);
@@ -2124,6 +2201,7 @@ html[data-layout='focus'] .spotlight-grid {
   background: var(--surface-solid);
   box-shadow: var(--shadow-soft);
   line-height: 1.65;
+  tab-size: 2;
 }
 
 .article-body code {
@@ -2131,15 +2209,22 @@ html[data-layout='focus'] .spotlight-grid {
   font-size: 0.88em;
 }
 
+/* 行内代码：长标识符（C++ 模板、泛型签名）在窄屏上必须能断行 */
+.article-body :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .post-nav {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   padding: 0 0 72px;
 }
 
 .post-nav a {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 6px;
   padding: 18px 20px;
@@ -2166,6 +2251,7 @@ html[data-layout='focus'] .spotlight-grid {
 
 .post-nav strong {
   font-size: 0.98rem;
+  overflow-wrap: break-word;
 }
 
 /* Resume page */
@@ -2748,7 +2834,7 @@ html[data-layout='focus'] .article-layout {
   }
 
   .article-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 
@@ -2966,7 +3052,7 @@ html[data-layout='focus'] .article-layout {
   }
 
   .post-nav {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   html[data-layout='classic'] .post-card,
@@ -3429,6 +3515,168 @@ html[data-layout='focus'] .hero h1 {
   .hero .terminal-card,
   .hero .hero-chip {
     border-radius: 10px;
+  }
+}
+
+/* ===========================================================
+   移动端文章页适配
+   1) 容器留白收紧，把宽度让给正文
+   2) 标题 / 封面 / 目录 / 正文 / 代码块 / 表格 在窄屏下重新排版
+   3) 所有可能撑破容器的元素都限制在视口宽度内
+   放在文件末尾是为了在同优先级下覆盖上面的布局变体（classic / focus）
+   =========================================================== */
+@media (max-width: 720px) {
+  /* 窄屏容器左右各留 16px */
+  html .container,
+  html[data-layout] .container {
+    width: calc(100% - 32px);
+  }
+
+  /* 标题区 */
+  .article-header {
+    padding: 26px 0 16px;
+  }
+
+  .article-header-top {
+    margin-bottom: 18px;
+  }
+
+  .article-header h1 {
+    margin-bottom: 14px;
+    font-size: clamp(1.55rem, 7.2vw, 2rem);
+    line-height: 1.32;
+  }
+
+  .article-meta {
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+
+  .tag {
+    padding: 3px 8px;
+    font-size: 0.68rem;
+  }
+
+  /* 封面：跟随屏幕宽度缩放，不再固定 260px */
+  .article-cover {
+    height: clamp(150px, 46vw, 210px);
+    border-radius: var(--radius-md);
+    font-size: 3.4rem;
+  }
+
+  /* 目录：改成可换行的胶囊列表，长目录不再把正文推得很远 */
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-left-width: 2px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .toc strong {
+    flex: 0 0 100%;
+    margin-bottom: 2px;
+  }
+
+  .toc a {
+    display: inline-block;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-solid);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  /* 正文区 */
+  .article-layout {
+    gap: 20px;
+    padding: 26px 0 44px;
+  }
+
+  .article-body {
+    font-size: 1rem;
+    line-height: 1.85;
+  }
+
+  .article-body h2 {
+    margin: 30px 0 12px;
+    font-size: clamp(1.28rem, 5.6vw, 1.55rem);
+    scroll-margin-top: 118px;
+  }
+
+  .article-body h3 {
+    margin: 24px 0 8px;
+    font-size: 1.14rem;
+    scroll-margin-top: 118px;
+  }
+
+  .article-body h4 {
+    margin: 20px 0 6px;
+    font-size: 1.02rem;
+  }
+
+  .article-body p {
+    margin: 0 0 14px;
+  }
+
+  .article-body ul,
+  .article-body ol {
+    margin: 0 0 16px;
+    padding-left: 20px;
+  }
+
+  .article-body li {
+    margin-bottom: 6px;
+  }
+
+  .article-body blockquote {
+    margin: 20px 0;
+    padding: 12px 16px;
+    border-radius: 0 12px 12px 0;
+    font-size: 0.96rem;
+  }
+
+  .article-body pre {
+    margin: 18px 0;
+    padding: 14px;
+    border-radius: 14px;
+    font-size: 0.84rem;
+  }
+
+  /* 代码块内的 code 不再二次缩小 */
+  .article-body pre code {
+    font-size: 1em;
+  }
+
+  .article-body code {
+    font-size: 0.86em;
+  }
+
+  /* 上一篇 / 下一篇 */
+  .post-nav {
+    gap: 12px;
+    padding-bottom: 52px;
+  }
+
+  .post-nav a {
+    padding: 16px 18px;
+    text-align: left;
+  }
+
+  .post-nav a:last-child {
+    text-align: left;
+  }
+
+  /* iOS 聚焦输入框时字号 < 16px 会自动放大整页，这里统一抬到 16px */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 
